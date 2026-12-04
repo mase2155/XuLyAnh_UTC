@@ -222,12 +222,12 @@ def main() -> None:
         input_caption = "Ảnh điện thoại"
         edge_caption = "Biên, ảnh điện thoại"
     full_left, full_right = st.columns(2)
-    full_left.image(input_view, caption=input_caption)
-    full_right.image(output_view, caption="Sau lọc")
+    full_left.image(input_view, caption=input_caption, output_format="PNG", width="stretch")
+    full_right.image(output_view, caption="Sau lọc", output_format="PNG", width="stretch")
     st.caption(f"Crop biên, góc trên trái, {input_edge.shape[1]}×{input_edge.shape[0]}.")
     crop_left, crop_right = st.columns(2)
-    crop_left.image(input_edge, caption=edge_caption)
-    crop_right.image(output_edge, caption="Biên, sau lọc")
+    crop_left.image(input_edge, caption=edge_caption, output_format="PNG", width="stretch")
+    crop_right.image(output_edge, caption="Biên, sau lọc", output_format="PNG", width="stretch")
 
 
 if __name__ == "__main__":

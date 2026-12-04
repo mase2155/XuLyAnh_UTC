@@ -1,4 +1,4 @@
-"""Khung khuyến nghị và một dòng đọc từ kết quả BSD68."""
+"""Khuyến nghị bộ lọc theo PSNR trung bình trên BSD68."""
 
 import csv
 from pathlib import Path
@@ -17,22 +17,18 @@ _METHOD_NAME = {
     "nlm": "NLM",
 }
 
-# Khung tạm. Chưa đọc kết quả BSD68, chưa có câu giải thích.
-_FILTER_BY_NOISE = {
-    "gaussian": "gaussian",
-    "salt_pepper": "median",
-    "poisson": "gaussian",
-}
+def recommend_filter(noise: str, level: float | None = None) -> str:
+    """Bộ lọc có PSNR trung bình cao nhất trên BSD68 cho loại nhiễu đã cho.
 
-
-def recommend_filter(noise: str) -> str:
-    """Trả về tên một bộ lọc trong pipeline cho loại nhiễu đã cho."""
-    if noise not in _FILTER_BY_NOISE:
+    ``level`` là σ Gauss, tỉ lệ muối tiêu, hoặc peak Poisson. Bỏ trống thì
+    lấy trung bình các mức của loại nhiễu đó trong ``results/bsd68_summary.csv``.
+    """
+    if noise not in NOISE_TYPES:
         raise ValueError(f"không có loại nhiễu {noise}")
-    method = _FILTER_BY_NOISE[noise]
-    if method not in METHODS:
-        raise ValueError(f"không có bộ lọc {method}")
-    return method
+    selected = _select(noise, level, SUMMARY_PATH)
+    if isinstance(selected, str):
+        raise ValueError(selected)
+    return selected[0]
 
 
 def _column(fieldnames: list[str], options: tuple[str, ...]) -> str | None:
@@ -89,18 +85,12 @@ def _noise_phrase(noise: str, level: float | None) -> str:
     return noise
 
 
-def recommendation_line(
+def _select(
     noise: str,
-    level: float | None = None,
-    path: Path | None = None,
-) -> str:
-    """Một dòng khuyến nghị: bộ lọc có PSNR trung bình cao nhất trên BSD68.
-
-    File ``results/bsd68_summary.csv`` cần cột noise, method và psnr
-    (hoặc psnr_mean). Cột level và psnr_std là tùy chọn. Dấu phẩy hoặc
-    chấm phẩy đều đọc được.
-    """
-    summary = SUMMARY_PATH if path is None else path
+    level: float | None,
+    summary: Path,
+) -> tuple[str, float, float | None, float | None] | str:
+    """Bộ lọc thắng trên BSD68, hoặc một câu khi file chưa đọc được."""
     if not summary.is_file():
         return "Chưa có results/bsd68_summary.csv nên chưa đọc được khuyến nghị từ BSD68."
 
@@ -166,6 +156,25 @@ def recommendation_line(
 
     winner = max(grouped, key=lambda method: (mean_score(method)[0], -METHODS.index(method)))
     mean, spread = mean_score(winner)
+    return winner, mean, spread, level
+
+
+def recommendation_line(
+    noise: str,
+    level: float | None = None,
+    path: Path | None = None,
+) -> str:
+    """Một dòng khuyến nghị: bộ lọc có PSNR trung bình cao nhất trên BSD68.
+
+    File ``results/bsd68_summary.csv`` cần cột noise, method và psnr
+    (hoặc psnr_mean). Cột level và psnr_std là tùy chọn. Dấu phẩy hoặc
+    chấm phẩy đều đọc được.
+    """
+    summary = SUMMARY_PATH if path is None else path
+    selected = _select(noise, level, summary)
+    if isinstance(selected, str):
+        return selected
+    winner, mean, spread, level = selected
     name = _METHOD_NAME.get(winner, winner)
     if spread is None:
         score_text = f"{mean:.2f} dB"
